@@ -6,7 +6,7 @@ import { WorkspaceToolbar } from "@/components/video/workspace-toolbar";
 const steps = [
   {
     title: "Add image",
-    description: "Upload or generate an image to start your animation",
+    description: "Link a start frame to animate, or skip it and just write a prompt",
     visual: <UploadVisual />,
   },
   {
@@ -25,7 +25,7 @@ const steps = [
 export default function VideoCreatePage() {
   return (
     <>
-      <WorkspaceToolbar />
+      <WorkspaceToolbar active="guide" />
       <section className="flex flex-1 flex-col justify-center gap-7 px-9">
         <div className="flex flex-col gap-2.5">
           <h1 className="font-heading text-[40px] leading-[42px] font-extrabold uppercase">
@@ -59,8 +59,8 @@ function UploadVisual() {
     <>
       <div className="flex flex-col items-center gap-2 text-center">
         <ImageIcon aria-hidden className="size-5.5" />
-        <span className="font-heading text-[13px] font-extrabold uppercase">Upload image</span>
-        <span className="text-xs text-muted-foreground">or paste from clipboard</span>
+        <span className="font-heading text-[13px] font-extrabold uppercase">Start frame</span>
+        <span className="text-xs text-muted-foreground">from a public image link</span>
       </div>
       <div
         aria-hidden

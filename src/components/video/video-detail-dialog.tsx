@@ -6,16 +6,12 @@ import {
   DownloadIcon,
   HeartIcon,
   ImageIcon,
-  MaximizeIcon,
   MoreHorizontalIcon,
-  PauseIcon,
   RefreshCwIcon,
   Share2Icon,
-  Volume2Icon,
   XIcon,
 } from "lucide-react";
 
-import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,8 +22,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { Slider } from "@/components/ui/slider";
-import type { Generation } from "@/lib/mock-data";
+import { useVideoStudio, type Generation } from "@/components/video/studio-provider";
+import { getPreset } from "@/lib/mock-data";
+import { formatCreatedAt } from "@/lib/video/format";
+import { videoModel } from "@/lib/video/model";
 
 /**
  * Full-screen detail view over the History screen. It is a route
@@ -35,13 +33,18 @@ import type { Generation } from "@/lib/mock-data";
  */
 export function VideoDetailDialog({ generation }: { generation: Generation }) {
   const router = useRouter();
+  const { updateDraft } = useVideoStudio();
+  const { request } = generation;
 
   const specs = [
-    { label: "Model", value: generation.model },
-    { label: "Preset", value: generation.preset },
-    { label: "Duration", value: generation.duration },
-    { label: "Resolution", value: `${generation.resolution} · ${generation.ratio}` },
-    { label: "Created", value: generation.createdAt },
+    { label: "Model", value: videoModel.name },
+    { label: "Preset", value: getPreset(request.presetId)?.name ?? "General" },
+    { label: "Duration", value: `${request.duration}s` },
+    {
+      label: "Resolution",
+      value: `${request.resolution} · ${request.startFrameUrl ? "Auto" : request.aspectRatio}`,
+    },
+    { label: "Created", value: formatCreatedAt(generation.createdAt) },
   ];
 
   return (
@@ -57,26 +60,14 @@ export function VideoDetailDialog({ generation }: { generation: Generation }) {
       >
         {/* Player */}
         <div className="flex flex-1 items-center justify-center px-10">
-          <MediaFrame
-            gradient={generation.gradient}
-            className="flex aspect-video w-full max-w-[1010px] flex-col justify-end p-3.5"
-          >
-            <div className="flex items-center gap-3.5 text-white">
-              <Button size="icon-xs" variant="ghost" aria-label="Pause" className="text-white hover:bg-white/10">
-                <PauseIcon className="fill-current" />
-              </Button>
-              <span className="font-mono text-xs">0:03 / 0:07</span>
-              <div className="min-w-0 flex-1">
-                <Slider defaultValue={[42]} aria-label="Seek" />
-              </div>
-              <Button size="icon-xs" variant="ghost" aria-label="Mute" className="text-white hover:bg-white/10">
-                <Volume2Icon />
-              </Button>
-              <Button size="icon-xs" variant="ghost" aria-label="Full screen" className="text-white hover:bg-white/10">
-                <MaximizeIcon />
-              </Button>
-            </div>
-          </MediaFrame>
+          <video
+            src={generation.videoUrl}
+            controls
+            autoPlay
+            loop
+            playsInline
+            className="max-h-[85dvh] w-full max-w-[1010px] rounded-xl bg-black"
+          />
         </div>
 
         {/* Side panel */}
@@ -85,11 +76,11 @@ export function VideoDetailDialog({ generation }: { generation: Generation }) {
             <div className="flex items-center gap-2.5">
               <Avatar>
                 <AvatarFallback className="bg-linear-to-br from-[#ffb08a] to-primary text-xs font-semibold text-primary-foreground">
-                  {generation.author.slice(0, 2).toUpperCase()}
+                  JV
                 </AvatarFallback>
               </Avatar>
               <div className="flex flex-col">
-                <DialogTitle className="text-sm font-semibold">{generation.author}</DialogTitle>
+                <DialogTitle className="text-sm font-semibold">You</DialogTitle>
                 <DialogDescription className="text-xs">Author</DialogDescription>
               </div>
             </div>
@@ -103,12 +94,16 @@ export function VideoDetailDialog({ generation }: { generation: Generation }) {
               <h3 className="text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
                 Prompt
               </h3>
-              <Button size="xs" variant="ghost">
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => navigator.clipboard.writeText(request.prompt)}
+              >
                 <CopyIcon data-icon="inline-start" />
                 Copy
               </Button>
             </div>
-            <p className="text-sm leading-[19px]">{generation.prompt}</p>
+            <p className="max-h-60 overflow-y-auto text-sm leading-[19px] whitespace-pre-wrap">{request.prompt}</p>
           </section>
 
           <dl className="flex flex-col rounded-[10px] bg-raised px-3">
@@ -125,27 +120,40 @@ export function VideoDetailDialog({ generation }: { generation: Generation }) {
 
           <div className="mt-auto flex flex-col gap-2">
             <div className="flex gap-2">
-              <Button size="lg" className="h-11 flex-1 font-bold">
+              <Button
+                size="lg"
+                className="h-11 flex-1 font-bold"
+                onClick={() => {
+                  updateDraft({ startFrameUrl: undefined, endFrameUrl: undefined, ...request });
+                  router.push("/video");
+                }}
+              >
                 <RefreshCwIcon data-icon="inline-start" />
                 Recreate
               </Button>
-              <Button size="lg" variant="secondary" className="h-11 flex-1">
+              <Button size="lg" variant="secondary" disabled className="h-11 flex-1">
                 <ImageIcon data-icon="inline-start" />
                 Reference
               </Button>
             </div>
             <div className="flex gap-2">
-              <Button size="lg" variant="secondary" className="h-11 flex-1">
+              <Button
+                size="lg"
+                variant="secondary"
+                className="h-11 flex-1"
+                nativeButton={false}
+                render={<a href={generation.videoUrl} download={`openstudio-${generation.id}.mp4`} />}
+              >
                 <DownloadIcon data-icon="inline-start" />
                 Download
               </Button>
-              <Button size="icon-lg" variant="secondary" aria-label="Add to favorites" className="size-11">
+              <Button size="icon-lg" variant="secondary" disabled aria-label="Add to favorites" className="size-11">
                 <HeartIcon />
               </Button>
-              <Button size="icon-lg" variant="secondary" aria-label="Share" className="size-11">
+              <Button size="icon-lg" variant="secondary" disabled aria-label="Share" className="size-11">
                 <Share2Icon />
               </Button>
-              <Button size="icon-lg" variant="secondary" aria-label="More actions" className="size-11">
+              <Button size="icon-lg" variant="secondary" disabled aria-label="More actions" className="size-11">
                 <MoreHorizontalIcon />
               </Button>
             </div>

@@ -1,24 +1,32 @@
+"use client";
+
 import Link from "next/link";
 
 import { MediaFrame } from "@/components/media/media-frame";
+import { useVideoStudio } from "@/components/video/studio-provider";
 import type { Preset } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
-/** Tall preset card used on Explore (trending) and in the Preset Picker. */
+/**
+ * Tall preset card used on Explore (trending) and in the Preset Picker.
+ * Clicking it applies the preset to the compose panel.
+ */
 export function PresetTile({
   preset,
-  selected = false,
-  href = "/video",
+  showSelected = false,
   className,
 }: {
   preset: Preset;
-  selected?: boolean;
-  href?: string;
+  showSelected?: boolean;
   className?: string;
 }) {
+  const { draft, updateDraft } = useVideoStudio();
+  const selected = showSelected && draft.presetId === preset.id;
+
   return (
     <Link
-      href={href}
+      href="/video"
+      onClick={() => updateDraft({ presetId: preset.id })}
       aria-current={selected ? "true" : undefined}
       className={cn(
         "group/preset block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50",

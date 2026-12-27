@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FolderIcon, SearchIcon } from "lucide-react";
@@ -22,29 +23,14 @@ const navItems = [
 ];
 
 export function AppHeader() {
-  const pathname = usePathname();
-
   return (
     <header className="flex h-15 shrink-0 items-center justify-between px-5">
       <div className="flex items-center gap-7">
         <Logo />
-        <nav aria-label="Main" className="flex items-center gap-0.5">
-          {navItems.map((item) => {
-            const isActive = item.match(pathname);
-            return (
-              <Button
-                key={item.href}
-                variant={isActive ? "secondary" : "ghost"}
-                aria-current={isActive ? "page" : undefined}
-                nativeButton={false}
-                render={<Link href={item.href} />}
-                className={isActive ? undefined : "text-muted-foreground"}
-              >
-                {item.label}
-              </Button>
-            );
-          })}
-        </nav>
+        {/* The path is unknown while prerendering dynamic routes. */}
+        <Suspense fallback={<MainNav />}>
+          <ActiveMainNav />
+        </Suspense>
       </div>
 
       <div className="flex items-center gap-2.5">
@@ -72,5 +58,31 @@ export function AppHeader() {
         </Avatar>
       </div>
     </header>
+  );
+}
+
+function ActiveMainNav() {
+  return <MainNav pathname={usePathname()} />;
+}
+
+function MainNav({ pathname }: { pathname?: string }) {
+  return (
+    <nav aria-label="Main" className="flex items-center gap-0.5">
+      {navItems.map((item) => {
+        const isActive = pathname !== undefined && item.match(pathname);
+        return (
+          <Button
+            key={item.href}
+            variant={isActive ? "secondary" : "ghost"}
+            aria-current={isActive ? "page" : undefined}
+            nativeButton={false}
+            render={<Link href={item.href} />}
+            className={isActive ? undefined : "text-muted-foreground"}
+          >
+            {item.label}
+          </Button>
+        );
+      })}
+    </nav>
   );
 }
