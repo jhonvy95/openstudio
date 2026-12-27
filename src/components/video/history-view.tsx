@@ -1,17 +1,31 @@
-import { LayoutGridIcon, ListIcon, Maximize2Icon } from "lucide-react";
+"use client";
 
+import Link from "next/link";
+import { ClapperboardIcon, LayoutGridIcon, ListIcon, Maximize2Icon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { HistoryItem } from "@/components/video/history-item";
+import { useVideoStudio } from "@/components/video/studio-provider";
 import { WorkspaceToolbar } from "@/components/video/workspace-toolbar";
-import { generations } from "@/lib/mock-data";
 
 /** History stage. Shared by /video/history and the detail route behind its dialog. */
 export function HistoryView() {
+  const { generations, isLoaded } = useVideoStudio();
+
   return (
     <>
-      <WorkspaceToolbar>
+      <WorkspaceToolbar active="history">
         <div className="flex items-center gap-3.5">
           <div className="flex items-center gap-2.5">
             <Maximize2Icon aria-hidden className="size-3.5 text-muted-foreground" />
@@ -31,13 +45,36 @@ export function HistoryView() {
           </ToggleGroup>
         </div>
       </WorkspaceToolbar>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="flex flex-col gap-3.5">
-          {generations.map((generation) => (
-            <HistoryItem key={generation.id} generation={generation} />
-          ))}
-        </div>
-      </ScrollArea>
+      {isLoaded && generations.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ClapperboardIcon />
+            </EmptyMedia>
+            <EmptyTitle>No videos yet</EmptyTitle>
+            <EmptyDescription>
+              Write a prompt and hit Generate. Your clips are kept in this browser.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              variant="secondary"
+              nativeButton={false}
+              render={<Link href="/video/presets" />}
+            >
+              Browse presets
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="flex flex-col gap-3.5">
+            {generations.map((generation) => (
+              <HistoryItem key={generation.id} generation={generation} />
+            ))}
+          </div>
+        </ScrollArea>
+      )}
     </>
   );
 }

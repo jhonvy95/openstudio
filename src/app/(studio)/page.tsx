@@ -54,7 +54,6 @@ export default function ExplorePage() {
               <PresetTile
                 key={preset.id}
                 preset={preset}
-                href="/video/presets"
                 className="h-72.5 flex-1"
               />
             ))}

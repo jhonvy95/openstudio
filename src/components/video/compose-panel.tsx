@@ -1,38 +1,86 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AtSignIcon,
-  ChevronRightIcon,
   ClockIcon,
   HexagonIcon,
-  ImageIcon,
   PencilIcon,
   RectangleHorizontalIcon,
   SparklesIcon,
+  TriangleAlertIcon,
   Volume2Icon,
+  VolumeXIcon,
 } from "lucide-react";
 
 import { MediaFrame } from "@/components/media/media-frame";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
+import { FrameSlot } from "@/components/video/frame-slot";
+import { SettingMenu } from "@/components/video/setting-menu";
+import { useVideoStudio } from "@/components/video/studio-provider";
+import { getPreset } from "@/lib/mock-data";
+import {
+  aspectRatios,
+  durationOptions,
+  maxPromptLength,
+  resolutions,
+  videoModel,
+  videoRequestSchema,
+} from "@/lib/video/model";
+import { formatPrice } from "@/lib/video/format";
+import { estimatePrice } from "@/lib/video/price";
 
 const presetCover =
   "linear-gradient(120deg, #1A1614 0%, #4A3428 55%, #8A6A50 100%)";
 
 /**
  * Left column shared by every Video screen (Create, Preset Picker, History).
- * UI only: no state is submitted anywhere yet.
+ * Generate starts a Seedance render and moves on to History.
  */
-export function ComposePanel({ prompt }: { prompt?: string }) {
+export function ComposePanel() {
+  const router = useRouter();
+  const { draft, updateDraft, generate } = useVideoStudio();
+  const [error, setError] = useState<string>();
+  const [isStarting, setIsStarting] = useState(false);
+  const preset = getPreset(draft.presetId);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (isStarting) return;
+
+    const parsed = videoRequestSchema.safeParse(draft);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0].message);
+      return;
+    }
+
+    setError(undefined);
+    setIsStarting(true);
+    try {
+      await generate(parsed.data);
+      router.push("/video/history");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Something went wrong. Try again.");
+    } finally {
+      setIsStarting(false);
+    }
+  }
+
   return (
-    <aside
+    <form
+      onSubmit={handleSubmit}
+      noValidate
       aria-label="Compose video"
       className="flex w-85 shrink-0 flex-col gap-2.5"
     >
@@ -41,7 +89,7 @@ export function ComposePanel({ prompt }: { prompt?: string }) {
           <TabsTrigger value="create" className="flex-none">
             Create Video
           </TabsTrigger>
-          <TabsTrigger value="edit" className="flex-none">
+          <TabsTrigger value="edit" disabled className="flex-none">
             Edit Video
           </TabsTrigger>
         </TabsList>
@@ -49,7 +97,7 @@ export function ComposePanel({ prompt }: { prompt?: string }) {
 
       {/* Active preset */}
       <MediaFrame
-        gradient={presetCover}
+        gradient={draft.presetId === "general" || !preset ? presetCover : preset.gradient}
         className="flex h-28 shrink-0 flex-col justify-between rounded-[10px] p-3"
       >
         <Button
@@ -64,16 +112,29 @@ export function ComposePanel({ prompt }: { prompt?: string }) {
         </Button>
         <div className="flex flex-col gap-0.5">
           <span className="font-heading text-lg font-extrabold uppercase text-primary">
-            General
+            {preset?.name}
           </span>
-          <span className="text-xs text-white/80">Aurora 2.0</span>
+          <span className="text-xs text-white/80">{videoModel.name}</span>
         </div>
       </MediaFrame>
 
       {/* Start / end frames */}
       <div className="flex gap-2">
-        <FrameSlot label="Start frame" />
-        <FrameSlot label="End frame" />
+        <FrameSlot
+          label="Start frame"
+          url={draft.startFrameUrl}
+          onChange={(startFrameUrl) =>
+            updateDraft(
+              startFrameUrl ? { startFrameUrl } : { startFrameUrl, endFrameUrl: undefined }
+            )
+          }
+        />
+        <FrameSlot
+          label="End frame"
+          url={draft.endFrameUrl}
+          onChange={(endFrameUrl) => updateDraft({ endFrameUrl })}
+          disabled={!draft.startFrameUrl}
+        />
       </div>
 
       {/* Prompt */}
@@ -83,20 +144,32 @@ export function ComposePanel({ prompt }: { prompt?: string }) {
         </InputGroupAddon>
         <InputGroupTextarea
           aria-label="Prompt"
-          defaultValue={prompt}
-          placeholder="Describe your video, like “A woman walking through a neon-lit city”. Add elements using @"
+          value={draft.prompt}
+          onChange={(event) => updateDraft({ prompt: event.target.value })}
+          maxLength={maxPromptLength}
+          placeholder="Describe your video, like “A woman walking through a neon-lit city”"
           className="flex-1 resize-none"
         />
         <InputGroupAddon align="block-end" className="gap-1.5">
-          <Toggle size="sm" variant="outline" defaultPressed aria-label="Enhance prompt">
+          <Toggle size="sm" variant="outline" disabled aria-label="Enhance prompt (coming soon)">
             <SparklesIcon data-icon="inline-start" className="text-primary" />
-            Enhance on
+            Enhance
           </Toggle>
-          <Toggle size="sm" variant="outline" defaultPressed aria-label="Sound">
-            <Volume2Icon data-icon="inline-start" />
-            On
+          <Toggle
+            size="sm"
+            variant="outline"
+            aria-label="Generate sound"
+            pressed={draft.generateAudio}
+            onPressedChange={(generateAudio) => updateDraft({ generateAudio })}
+          >
+            {draft.generateAudio ? (
+              <Volume2Icon data-icon="inline-start" />
+            ) : (
+              <VolumeXIcon data-icon="inline-start" />
+            )}
+            {draft.generateAudio ? "On" : "Off"}
           </Toggle>
-          <Button size="sm" variant="outline">
+          <Button size="sm" variant="outline" disabled aria-label="Elements (coming soon)">
             <AtSignIcon data-icon="inline-start" />
             Elements
           </Button>
@@ -104,65 +177,66 @@ export function ComposePanel({ prompt }: { prompt?: string }) {
       </InputGroup>
 
       {/* Model */}
-      <Button
-        variant="secondary"
-        className="h-13 justify-between rounded-[10px] bg-surface px-3"
-      >
-        <span className="flex flex-col items-start gap-0.5">
-          <span className="text-[11px] font-normal text-muted-foreground">Model</span>
-          <span className="font-semibold">Aurora 2.0</span>
-        </span>
-        <ChevronRightIcon data-icon="inline-end" className="text-muted-foreground" />
-      </Button>
+      <div className="flex h-13 shrink-0 flex-col justify-center gap-0.5 rounded-[10px] bg-surface px-3">
+        <span className="text-[11px] text-muted-foreground">Model</span>
+        <span className="text-sm font-semibold">{videoModel.name}</span>
+      </div>
 
       {/* Duration / ratio / quality */}
       <div className="flex gap-2">
-        <SettingButton icon={ClockIcon} label="8s" name="Duration" />
-        <SettingButton icon={RectangleHorizontalIcon} label="16:9" name="Aspect ratio" />
-        <SettingButton icon={HexagonIcon} label="1080p" name="Quality" />
+        <SettingMenu
+          icon={ClockIcon}
+          name="Duration"
+          value={draft.duration}
+          options={durationOptions}
+          onChange={(duration) => updateDraft({ duration })}
+          format={(seconds) => `${seconds}s`}
+        />
+        <SettingMenu
+          icon={RectangleHorizontalIcon}
+          name="Aspect ratio"
+          value={draft.aspectRatio}
+          options={aspectRatios}
+          onChange={(aspectRatio) => updateDraft({ aspectRatio })}
+          overrideLabel={draft.startFrameUrl ? "Auto" : undefined}
+        />
+        <SettingMenu
+          icon={HexagonIcon}
+          name="Quality"
+          value={draft.resolution}
+          options={resolutions}
+          onChange={(resolution) => updateDraft({ resolution })}
+        />
       </div>
 
-      <Button size="lg" className="h-12 rounded-[10px] text-sm font-bold">
-        Generate
-        <SparklesIcon data-icon="inline-end" />
-        <span className="font-mono">30</span>
+      {error && (
+        <Alert variant="destructive">
+          <TriangleAlertIcon />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      <Button
+        type="submit"
+        size="lg"
+        disabled={isStarting}
+        className="h-12 rounded-[10px] text-sm font-bold"
+      >
+        {isStarting ? (
+          <>
+            Starting
+            <Spinner data-icon="inline-end" />
+          </>
+        ) : (
+          <>
+            Generate
+            <SparklesIcon />
+            <span className="tabular-nums" title="Estimated cost">
+              ~{formatPrice(estimatePrice(draft))}
+            </span>
+          </>
+        )}
       </Button>
-    </aside>
-  );
-}
-
-function FrameSlot({ label }: { label: string }) {
-  return (
-    <button
-      type="button"
-      className="relative flex h-23 flex-1 flex-col items-center justify-center gap-2 rounded-[10px] bg-surface text-xs font-medium transition-colors outline-none hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <span className="absolute top-1.5 right-2 text-[10px] font-normal text-muted-foreground">
-        Optional
-      </span>
-      <ImageIcon className="size-4.5 text-muted-foreground" />
-      {label}
-    </button>
-  );
-}
-
-function SettingButton({
-  icon: Icon,
-  label,
-  name,
-}: {
-  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-  label: string;
-  name: string;
-}) {
-  return (
-    <Button
-      variant="secondary"
-      aria-label={`${name}: ${label}`}
-      className="h-9.5 flex-1 justify-start bg-surface text-xs font-semibold"
-    >
-      <Icon data-icon="inline-start" />
-      {label}
-    </Button>
+    </form>
   );
 }

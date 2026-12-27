@@ -11,21 +11,20 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PresetTile } from "@/components/video/preset-tile";
-import { presets, videoModels } from "@/lib/mock-data";
+import { presets } from "@/lib/mock-data";
+import { videoModel } from "@/lib/video/model";
 
 /** Video — Preset Picker: replaces the stage while the compose panel stays put. */
 export default function PresetPickerPage() {
   return (
     <>
       <div className="flex h-8 shrink-0 items-center justify-between gap-4">
-        <Tabs defaultValue={videoModels[0].id}>
+        <Tabs defaultValue={videoModel.id}>
           <TabsList variant="line" aria-label="Model">
-            {videoModels.map((model) => (
-              <TabsTrigger key={model.id} value={model.id} className="px-2.5 text-xs">
-                {model.name}
-                {model.isNew && <Badge className="h-4 px-1 text-[9px]">New</Badge>}
-              </TabsTrigger>
-            ))}
+            <TabsTrigger value={videoModel.id} className="px-2.5 text-xs">
+              {videoModel.name}
+              <Badge className="h-4 px-1 text-[9px]">New</Badge>
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         <div className="flex items-center gap-2">
@@ -51,12 +50,7 @@ export default function PresetPickerPage() {
         <ul className="grid grid-cols-5 gap-2.5">
           {presets.map((preset) => (
             <li key={preset.id}>
-              <PresetTile
-                preset={preset}
-                selected={preset.id === "general"}
-                href="/video"
-                className="h-61.5"
-              />
+              <PresetTile preset={preset} showSelected className="h-61.5" />
             </li>
           ))}
         </ul>
